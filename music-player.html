@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Онлайн Радио Плеер</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            color: white;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 500px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 25px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 28px;
+            margin-bottom: 10px;
+        }
+
+        .player {
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 25px;
+            text-align: center;
+        }
+
+        .station-info {
+            margin-bottom: 20px;
+        }
+
+        .station-name {
+            font-size: 22px;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .station-genre {
+            font-size: 16px;
+            opacity: 0.8;
+            margin-bottom: 15px;
+        }
+
+        .status {
+            font-size: 14px;
+            padding: 8px 15px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 20px;
+            display: inline-block;
+            margin-bottom: 20px;
+        }
+
+        .controls {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin: 20px 0;
+        }
+
+        .play-btn {
+            background: #4CAF50;
+            border: none;
+            color: white;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            font-size: 24px;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 4px 15px rgba(76, 175, 80, 0.3);
+        }
+
+        .play-btn:hover {
+            background: #45a049;
+            transform: scale(1.05);
+        }
+
+        .play-btn.playing {
+            background: #f44336;
+        }
+
+        .play-btn.playing:hover {
+            background: #da190b;
+        }
+
+        .volume-control {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-top: 20px;
+            justify-content: center;
+        }
+
+        .volume-control input {
+            width: 150px;
+        }
+
+        .stations-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            max-height: 400px;
+            overflow-y: auto;
+            padding: 10px;
+        }
+
+        .station-card {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-align: center;
+        }
+
+        .station-card:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: translateY(-3px);
+        }
+
+        .station-card.active {
+            background: rgba(255, 255, 255, 0.25);
+            border: 2px solid #4CAF50;
+        }
+
+        .station-icon {
+            font-size: 32px;
+            margin-bottom: 10px;
+        }
+
+        .station-title {
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .station-desc {
+            font-size: 12px;
+            opacity: 0.8;
+        }
+
+        /* Анимация загрузки */
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,.3);
+            border-radius: 50%;
+            border-top-color: #fff;
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📻 Онлайн Радио</h1>
+            <p>Слушайте любимые радиостанции</p>
+        </div>
+
+        <div class="player">
+            <div class="station-info">
+                <div class="station-name" id="current-station">Выберите радиостанцию</div>
+                <div class="station-genre" id="current-genre">из списка ниже</div>
+                <div class="status" id="status">Не воспроизводится</div>
+            </div>
+            
+            <div class="controls">
+                <button class="play-btn" id="play-btn">▶</button>
+            </div>
+            
+            <div class="volume-control">
+                <span>🔊</span>
+                <input type="range" id="volume" min="0" max="1" step="0.1" value="0.7">
+            </div>
+        </div>
+
+        <div class="stations-grid" id="stations-grid">
+            <!-- Радиостанции будут загружены через JavaScript -->
+        </div>
+    </div>
+
+    <script>
+        // ==================== НАСТРОЙКИ РАДИОСТАНЦИЙ ====================
+        const radioStations = [
+            {
+                name: "Европа Плюс",
+                genre: "Поп-музыка",
+                url: "https://ep256.hostingradio.ru:8052/europaplus256.mp3",
+                icon: "🎵"
+            },
+            {
+                name: "Русское Радио",
+                genre: "Русская поп-музыка", 
+                url: "https://rusradio.hostingradio.ru/rusradio96.aacp",
+                icon: "🇷🇺"
+            },
+            {
+                name: "Relax FM",
+                genre: "Эмбиент, Чиллаут",
+                url: "https://jfm1.hostingradio.ru:14536/relax256.mp3",
+                icon: "🌊"
+            },
+            {
+                name: "Коммерсант FM",
+                genre: "Новости, Ток-шоу",
+                url: "https://kommersant77.hostingradio.ru:8016/kommersant128.mp3",
+                icon: "📰"
+            },
+            {
+                name: "Дорожное Радио",
+                genre: "Русские хиты",
+                url: "https://dorognoe.hostingradio.ru:8000/radio",
+                icon: "🚗"
+            },
+            {
+                name: "Energy FM",
+                genre: "Танцевальная музыка",
+                url: "https://pub0301.101.ru:8000/stream/air/aac/64/99",
+                icon: "💃"
+            }
+            // ДОБАВЛЯЙТЕ СВОИ СТАНЦИИ ЗДЕСЬ
+        ];
+        // ==================== КОНЕЦ НАСТРОЕК ====================
+
+        const audioPlayer = new Audio();
+        let currentStation = null;
+        let isPlaying = false;
+
+        const elements = {
+            playBtn: document.getElementById('play-btn'),
+            currentStation: document.getElementById('current-station'),
+            currentGenre: document.getElementById('current-genre'),
+            status: document.getElementById('status'),
+            volume: document.getElementById('volume'),
+            stationsGrid: document.getElementById('stations-grid')
+        };
+
+        // Инициализация плеера
+        function initPlayer() {
+            renderStations();
+            setupEventListeners();
+        }
+
+        // Отображение списка радиостанций
+        function renderStations() {
+            elements.stationsGrid.innerHTML = '';
+            
+            radioStations.forEach((station, index) => {
+                const card = document.createElement('div');
+                card.className = 'station-card';
+                card.innerHTML = `
+                    <div class="station-icon">${station.icon}</div>
+                    <div class="station-title">${station.name}</div>
+                    <div class="station-desc">${station.genre}</div>
+                `;
+                
+                card.addEventListener('click', () => {
+                    selectStation(index);
+                });
+                
+                elements.stationsGrid.appendChild(card);
+            });
+        }
+
+        // Настройка обработчиков событий
+        function setupEventListeners() {
+            elements.playBtn.addEventListener('click', togglePlay);
+            elements.volume.addEventListener('input', updateVolume);
+            
+            audioPlayer.addEventListener('loadstart', () => {
+                elements.status.innerHTML = '<div class="loading"></div> Загрузка...';
+            });
+            
+            audioPlayer.addEventListener('canplay', () => {
+                if (isPlaying) {
+                    elements.status.textContent = 'Воспроизведение...';
+                }
+            });
+            
+            audioPlayer.addEventListener('error', () => {
+                elements.status.textContent = 'Ошибка загрузки радиостанции';
+                isPlaying = false;
+                updatePlayButton();
+            });
+            
+            audioPlayer.addEventListener('waiting', () => {
+                elements.status.innerHTML = '<div class="loading"></div> Буферизация...';
+            });
+        }
+
+        // Выбор радиостанции
+        function selectStation(index) {
+            const station = radioStations[index];
+            
+            // Обновляем активную карточку
+            document.querySelectorAll('.station-card').forEach((card, i) => {
+                if (i === index) {
+                    card.classList.add('active');
+                } else {
+                    card.classList.remove('active');
+                }
+            });
+            
+            // Если выбрана та же станция, переключаем воспроизведение
+            if (currentStation === index && isPlaying) {
+                togglePlay();
+                return;
+            }
+            
+            currentStation = index;
+            elements.currentStation.textContent = station.name;
+            elements.currentGenre.textContent = station.genre;
+            
+            // Загружаем новую станцию
+            audioPlayer.src = station.url;
+            audioPlayer.load();
+            
+            // Автоматически начинаем воспроизведение
+            play();
+        }
+
+        // Переключение воспроизведения
+        function togglePlay() {
+            if (isPlaying) {
+                pause();
+            } else {
+                play();
+            }
+        }
+
+        // Начать воспроизведение
+        function play() {
+            if (!currentStation && radioStations.length > 0) {
+                selectStation(0);
+                return;
+            }
+            
+            if (currentStation !== null) {
+                audioPlayer.play().then(() => {
+                    isPlaying = true;
+                    updatePlayButton();
+                    elements.status.textContent = 'Воспроизведение...';
+                }).catch(error => {
+                    console.error("Ошибка воспроизведения:", error);
+                    elements.status.textContent = 'Ошибка: автовоспроизведение заблокировано';
+                });
+            }
+        }
+
+        // Пауза
+        function pause() {
+            audioPlayer.pause();
+            isPlaying = false;
+            updatePlayButton();
+            elements.status.textContent = 'Пауза';
+        }
+
+        // Обновление кнопки воспроизведения
+        function updatePlayButton() {
+            if (isPlaying) {
+                elements.playBtn.textContent = '⏸';
+                elements.playBtn.classList.add('playing');
+            } else {
+                elements.playBtn.textContent = '▶';
+                elements.playBtn.classList.remove('playing');
+            }
+        }
+
+        // Обновление громкости
+        function updateVolume() {
+            audioPlayer.volume = elements.volume.value;
+        }
+
+        // Горячие клавиши
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'Space') {
+                e.preventDefault();
+                togglePlay();
+            }
+        });
+
+        // Автовыбор первой станции при загрузке
+        window.onload = function() {
+            initPlayer();
+            if (radioStations.length > 0) {
+                selectStation(0);
+            }
+        };
+    </script>
+</body>
+</html>
